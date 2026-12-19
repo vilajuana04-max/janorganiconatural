@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Numeric, Text, Boolean
+from sqlalchemy import Column, Integer, String, Numeric, Text, Boolean, DateTime
+from sqlalchemy.sql import func
 from app.database import Base
 
 
@@ -6,13 +7,26 @@ class InsumoJAN(Base):
     """Materias primas con precio actual por kg / litro / unidad."""
     __tablename__ = "insumos_jan"
 
-    id               = Column(Integer, primary_key=True)
-    nombre           = Column(String(150), unique=True, nullable=False)
-    unidad           = Column(String(20), nullable=False)   # 'kg' | 'litro' | 'unidad'
-    precio           = Column(Numeric(15, 2), default=0)    # precio actual por unidad
-    activo           = Column(Boolean, default=True)
-    stock_disponible = Column(Numeric(10, 2), default=0)    # stock actual
-    stock_minimo     = Column(Numeric(10, 2), default=0)    # alerta si baja de este valor
+    id                 = Column(Integer, primary_key=True)
+    nombre             = Column(String(150), unique=True, nullable=False)
+    unidad             = Column(String(20), nullable=False)   # 'kg' | 'litro' | 'unidad'
+    precio             = Column(Numeric(15, 2), default=0)    # precio actual por unidad
+    activo             = Column(Boolean, default=True)
+    stock_disponible   = Column(Numeric(10, 2), default=0)    # stock actual
+    stock_minimo       = Column(Numeric(10, 2), default=0)    # alerta si baja de este valor
+    precio_actualizado = Column(DateTime(timezone=True))      # última vez que se tocó el precio
+
+
+class InsumoPrecioHist(Base):
+    """Historial de cambios de precio de cada insumo."""
+    __tablename__ = "insumos_precio_hist_jan"
+
+    id              = Column(Integer, primary_key=True)
+    insumo_id       = Column(Integer, index=True, nullable=False)
+    nombre          = Column(String(150), default='')
+    precio_anterior = Column(Numeric(15, 2), default=0)
+    precio_nuevo    = Column(Numeric(15, 2), default=0)
+    fecha           = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class RecetaJAN(Base):

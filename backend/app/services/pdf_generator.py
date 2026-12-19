@@ -397,6 +397,55 @@ SINGLE_PAYSLIP_TEMPLATE = """
 </body></html>
 """
 
+LISTA_PRECIOS_TEMPLATE = """
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+  {{ css }}
+  .cat-row td { background: #1E2B1A; color: #fff; font-weight: bold; font-size: 9pt;
+                text-transform: uppercase; letter-spacing: 1px; padding: 5px 8px; }
+  .num { text-align: right; }
+  .pub { color: #C4875A; font-weight: bold; }
+  .may { color: #1E2B1A; font-weight: bold; }
+  .mg  { font-weight: bold; }
+  .mg.ok   { color: #15803d; }
+  .mg.mid  { color: #b45309; }
+  .mg.low  { color: #c00; }
+</style></head><body>
+  <div class="header-logo">
+    <div>
+      <h1>Lista de Precios</h1>
+      <p class="subtitle">JAN Orgánico Natural &middot; {{ count }} productos</p>
+    </div>
+    <div class="company-name">JAN</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Producto</th>
+        <th class="num">Costo</th>
+        <th class="num">Mayorista</th>
+        <th class="num">Público</th>
+        <th class="num">Margen pub.</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for g in grupos %}
+      <tr class="cat-row"><td colspan="5">{{ g.cat }}</td></tr>
+      {% for it in g.items %}
+      <tr>
+        <td>{{ it.nombre }}</td>
+        <td class="num">$ {{ it.costo }}</td>
+        <td class="num may">$ {{ it.mayor }}</td>
+        <td class="num pub">$ {{ it.publico }}</td>
+        <td class="num mg {{ it.mg_class }}">{{ it.margen }}%</td>
+      </tr>
+      {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="footer">Generado el {{ today }} &middot; Precios de referencia — control interno</p>
+</body></html>
+"""
+
 _env = Environment(loader=DictLoader({
     "purchases":        PURCHASES_TEMPLATE,
     "payroll":          PAYROLL_TEMPLATE,
@@ -406,6 +455,7 @@ _env = Environment(loader=DictLoader({
     "shared_expenses":  SHARED_EXPENSES_TEMPLATE,
     "luro_expenses":    LURO_EXPENSES_TEMPLATE,
     "sales":            SALES_TEMPLATE,
+    "lista_precios":    LISTA_PRECIOS_TEMPLATE,
 }))
 
 
@@ -413,6 +463,11 @@ def _render(template_name: str, **kwargs) -> bytes:
     tpl = _env.get_template(template_name)
     html = tpl.render(css=BASE_CSS, today=date.today().strftime("%d/%m/%Y"), **kwargs)
     return HTML(string=html).write_pdf()
+
+
+def generate_lista_precios_pdf(grupos: list, count: int) -> bytes:
+    """grupos: [{cat, items:[{nombre, costo, mayor, publico, margen, mg_class}]}]"""
+    return _render("lista_precios", grupos=grupos, count=count)
 
 
 def generate_purchases_pdf(purchases, month: str, year: int) -> bytes:

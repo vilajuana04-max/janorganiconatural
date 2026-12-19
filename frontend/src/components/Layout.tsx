@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ShoppingCart, FlaskConical,
-  Menu, X, ChevronDown, Wallet, LogOut, BookOpen, Users,
+  Menu, X, ChevronDown, Wallet, LogOut, BookOpen, Users, ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
@@ -32,11 +32,15 @@ const PRODUCCION_ITEMS = [
   { to: '/costos', label: 'Costos' },
   { to: '/stock',  label: 'Stock'  },
 ]
+const ADMIN_ITEMS = [
+  { to: '/usuarios', label: 'Usuarios' },
+]
 
 const FINANZAS_PATHS   = FINANZAS_ITEMS.map(i => i.to)
 const CLIENTES_PATHS   = CLIENTES_ITEMS.map(i => i.to)
 const COMERCIAL_PATHS  = COMERCIAL_ITEMS.map(i => i.to)
 const PRODUCCION_PATHS = PRODUCCION_ITEMS.map(i => i.to)
+const ADMIN_PATHS      = ADMIN_ITEMS.map(i => i.to)
 
 /* ── SubItem link ────────────────────────────────────────────── */
 function SubItem({ to, label, onClose }: { to: string; label: string; onClose?: () => void }) {
@@ -230,6 +234,16 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
               label="Producción"
               items={PRODUCCION_ITEMS}
               paths={PRODUCCION_PATHS}
+              onClose={onClose}
+            />
+
+            {/* 07 Administración */}
+            <SectionGroup
+              num="07"
+              icon={ShieldCheck}
+              label="Administración"
+              items={ADMIN_ITEMS}
+              paths={ADMIN_PATHS}
               onClose={onClose}
             />
           </>

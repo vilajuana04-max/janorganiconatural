@@ -16,6 +16,7 @@ import CajaDiaria       from './pages/CajaDiaria'
 import Comisiones        from './pages/Comisiones'
 import PuntoEquilibrio  from './pages/PuntoEquilibrio'
 import Costos           from './pages/Costos'
+import Usuarios         from './pages/Usuarios'
 import Productos        from './pages/Productos'
 import Stock            from './pages/Stock'
 import Clientes         from './pages/Clientes'
@@ -74,6 +75,16 @@ export default function App() {
         />
 
         {/* ── Admin only ── */}
+        <Route
+          path="/usuarios"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <Layout>
+                <Usuarios />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/rrhh"
           element={

@@ -6,6 +6,7 @@ from app.database import engine, Base
 from app import models  # noqa: registers all ORM models
 from app.routers import (
     auth_router,
+    users_router,
     sales_router, purchases_router, payroll_router,
     vacations_router, expenses_router, dashboard_router, employees_router,
     receipts_router, cashflow_router, vencimientos_router, gastos_personales_router,
@@ -211,6 +212,10 @@ def _run_migrations():
         ))
         db.execute(text(
             "ALTER TABLE insumos_jan ADD COLUMN IF NOT EXISTS stock_minimo NUMERIC(10,2) DEFAULT 0;"
+        ))
+        # ── insumos_jan: fecha de última actualización de precio ──────
+        db.execute(text(
+            "ALTER TABLE insumos_jan ADD COLUMN IF NOT EXISTS precio_actualizado TIMESTAMPTZ;"
         ))
         # ── movimientos_stock_jan: soporte insumos ────────────────────
         db.execute(text(
@@ -538,6 +543,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(users_router)
 app.include_router(sales_router)
 app.include_router(purchases_router)
 app.include_router(payroll_router)

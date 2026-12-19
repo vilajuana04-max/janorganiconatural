@@ -69,4 +69,24 @@ export const api = {
     a.href = link; a.download = filename; a.click()
     URL.revokeObjectURL(link)
   },
+
+  /** Descarga genérica de cualquier archivo (xlsx, pdf, etc.) */
+  download: async (path: string, filename: string) => {
+    const url = `${BASE}${path}`
+    let res: Response
+    try {
+      res = await fetch(url, { headers: { ...authHeaders() } })
+    } catch {
+      throw new Error('No se pudo conectar con el servidor. Verificá tu conexión.')
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => res.statusText)
+      throw new Error(`Error del servidor (${res.status}): ${text.slice(0, 200)}`)
+    }
+    const blob = await res.blob()
+    const link = URL.createObjectURL(blob)
+    const a    = document.createElement('a')
+    a.href = link; a.download = filename; a.click()
+    URL.revokeObjectURL(link)
+  },
 }
