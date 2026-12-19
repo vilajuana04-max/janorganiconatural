@@ -9,7 +9,10 @@ class ClienteJAN(Base):
     id               = Column(Integer, primary_key=True, index=True)
     numero_cliente   = Column(String(20), nullable=True, unique=True)  # CLI-0001
     nombre_completo  = Column(String(200), nullable=False)
+    razon_social     = Column(String(200), nullable=True)   # para empresas (si difiere del nombre)
     direccion        = Column(Text, nullable=True)
+    zona             = Column(String(80), nullable=True)    # zona / reparto
+    vendedor         = Column(String(120), nullable=True)   # vendedor asignado
     email            = Column(String(200), nullable=True)
     condicion_iva    = Column(String(30), nullable=False)   # consumidor_final | monotributista | exento | responsable_inscripto
     documento_tipo   = Column(String(10), nullable=False)   # DNI | CUIT | CUIL

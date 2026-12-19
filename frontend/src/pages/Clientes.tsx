@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Plus, Pencil, Trash2, X, Check, User, ShoppingBag, CreditCard, ChevronRight, Search, AlertCircle } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, Check, User, ShoppingBag, CreditCard, ChevronRight, ChevronDown, Search, AlertCircle } from 'lucide-react'
 import { api, fmt$ } from '../api'
 
 const SAGE  = '#3D6B64'
@@ -33,7 +33,10 @@ type Cliente = {
   id: number
   numero_cliente?: string
   nombre_completo: string
+  razon_social?: string
   direccion?: string
+  zona?: string
+  vendedor?: string
   email?: string
   condicion_iva: string
   documento_tipo: string
@@ -90,7 +93,10 @@ function formatDoc(tipo: string, num: string): string {
 // ── Formulario vacío ──────────────────────────────────────────────────────────
 const EMPTY: Omit<Cliente, 'id' | 'activo' | 'saldo_pendiente'> = {
   nombre_completo:  '',
+  razon_social:     '',
   direccion:        '',
+  zona:             '',
+  vendedor:         '',
   email:            '',
   condicion_iva:    'consumidor_final',
   documento_tipo:   'DNI',
@@ -109,7 +115,10 @@ function ClienteModal({ initial, onSave, onClose }: {
 }) {
   const [form, setForm] = useState<typeof EMPTY>(initial ? {
     nombre_completo:  initial.nombre_completo,
+    razon_social:     initial.razon_social ?? '',
     direccion:        initial.direccion ?? '',
+    zona:             initial.zona ?? '',
+    vendedor:         initial.vendedor ?? '',
     email:            initial.email ?? '',
     condicion_iva:    initial.condicion_iva,
     documento_tipo:   initial.documento_tipo,
@@ -186,6 +195,13 @@ function ClienteModal({ initial, onSave, onClose }: {
             {errors.nombre_completo && <p className="text-red-500 text-xs mt-1">{errors.nombre_completo}</p>}
           </div>
 
+          {/* Razón social */}
+          <div>
+            <label className="form-label">Razón social</label>
+            <input value={form.razon_social} onChange={e => set('razon_social', e.target.value)}
+              className="input w-full text-sm" placeholder="Si difiere del nombre (empresas)" />
+          </div>
+
           {/* Condición IVA + Documento */}
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -228,6 +244,20 @@ function ClienteModal({ initial, onSave, onClose }: {
             <label className="form-label">Dirección</label>
             <input value={form.direccion} onChange={e => set('direccion', e.target.value)}
               className="input w-full text-sm" placeholder="Calle 123, Mar del Plata" />
+          </div>
+
+          {/* Zona + Vendedor */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="form-label">Zona</label>
+              <input value={form.zona} onChange={e => set('zona', e.target.value)}
+                className="input w-full text-sm" placeholder="Ej: Centro, Sur…" />
+            </div>
+            <div>
+              <label className="form-label">Vendedor</label>
+              <input value={form.vendedor} onChange={e => set('vendedor', e.target.value)}
+                className="input w-full text-sm" placeholder="Nombre del vendedor" />
+            </div>
           </div>
 
           {/* Tipo cliente + Categoría precios */}
@@ -578,10 +608,32 @@ function ClientePanel({ cliente, onEdit, onClose, onRefresh, defaultTab }: {
 }
 
 // ── Página principal ──────────────────────────────────────────────────────────
+// ── Fila de grupo colapsable (agrupado por tipo) ───────────────────────────────
+function GrupoRows({ label, count, children }: { label: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <>
+      <tr className="bg-cream/60 cursor-pointer select-none border-b border-brand-border/40" onClick={() => setOpen(o => !o)}>
+        <td colSpan={9} className="px-4 py-2">
+          <div className="flex items-center gap-2">
+            {open ? <ChevronDown size={14} style={{ color: SAGE }} /> : <ChevronRight size={14} style={{ color: SAGE }} />}
+            <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: SAGE }}>Tipo: {label}</span>
+            <span className="text-[10px] text-brand-muted">({count} registros)</span>
+          </div>
+        </td>
+      </tr>
+      {open && children}
+    </>
+  )
+}
+
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [loading, setLoading]   = useState(true)
   const [search, setSearch]     = useState('')
+  const [fTipo, setFTipo]       = useState('')   // '' | cliente_final | cliente_mayorista
+  const [fZona, setFZona]       = useState('')
+  const [fVend, setFVend]       = useState('')
   const [modal, setModal]       = useState<{ open: boolean; cliente?: Cliente }>({ open: false })
   const [detalle, setDetalle]   = useState<{ cliente: Cliente; tab?: 'datos' | 'historial' | 'cc' } | null>(null)
 
@@ -595,12 +647,28 @@ export default function Clientes() {
 
   useEffect(() => { load() }, [load])
 
-  const filtered = clientes.filter(c =>
-    c.nombre_completo.toLowerCase().includes(search.toLowerCase()) ||
-    c.documento_numero.includes(search)
-  )
+  const s = search.toLowerCase()
+  const filtered = clientes.filter(c => {
+    const matchSearch = !s || [
+      c.nombre_completo, c.razon_social, c.documento_numero, c.email, c.zona, c.vendedor,
+    ].some(v => (v ?? '').toLowerCase().includes(s))
+    const matchTipo = !fTipo || c.tipo_cliente === fTipo
+    const matchZona = !fZona || (c.zona || '') === fZona
+    const matchVend = !fVend || (c.vendedor || '') === fVend
+    return matchSearch && matchTipo && matchZona && matchVend
+  })
 
-  const totalSaldo = clientes.reduce((s, c) => s + (c.saldo_pendiente || 0), 0)
+  // Valores únicos para los filtros
+  const zonas = Array.from(new Set(clientes.map(c => c.zona).filter(Boolean) as string[])).sort()
+  const vendedores = Array.from(new Set(clientes.map(c => c.vendedor).filter(Boolean) as string[])).sort()
+
+  // Agrupar por tipo de cliente
+  const TIPO_LABEL: Record<string, string> = { cliente_mayorista: 'MAYORISTA', cliente_final: 'MINORISTA / FINAL' }
+  const grupos = ['cliente_mayorista', 'cliente_final']
+    .map(t => ({ tipo: t, label: TIPO_LABEL[t], items: filtered.filter(c => c.tipo_cliente === t) }))
+    .filter(g => g.items.length > 0)
+
+  const totalSaldo = clientes.reduce((s2, c) => s2 + (c.saldo_pendiente || 0), 0)
 
   async function handleSave(data: typeof EMPTY) {
     if (modal.cliente) {
@@ -657,11 +725,33 @@ export default function Clientes() {
         </div>
       </div>
 
-      {/* Buscador */}
-      <div className="relative">
-        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted" />
-        <input value={search} onChange={e => setSearch(e.target.value)}
-          className="input w-full pl-10 text-sm" placeholder="Buscar por nombre o documento…" />
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-52">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted" />
+          <input value={search} onChange={e => setSearch(e.target.value)}
+            className="input w-full pl-10 text-sm" placeholder="Buscar por nombre, razón social, CUIT, email…" />
+        </div>
+        <select value={fTipo} onChange={e => setFTipo(e.target.value)} className="input text-sm">
+          <option value="">Todos los tipos</option>
+          <option value="cliente_mayorista">Mayorista</option>
+          <option value="cliente_final">Minorista / Final</option>
+        </select>
+        <select value={fZona} onChange={e => setFZona(e.target.value)} className="input text-sm">
+          <option value="">Toda zona</option>
+          {zonas.map(z => <option key={z} value={z}>{z}</option>)}
+        </select>
+        <select value={fVend} onChange={e => setFVend(e.target.value)} className="input text-sm">
+          <option value="">Todo vendedor</option>
+          {vendedores.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+        {(fTipo || fZona || fVend || search) && (
+          <button onClick={() => { setSearch(''); setFTipo(''); setFZona(''); setFVend('') }}
+            className="text-xs font-bold px-3 py-2 rounded-xl border border-brand-border text-brand-muted hover:bg-cream/50">
+            Limpiar
+          </button>
+        )}
+        <span className="text-xs text-brand-muted ml-auto">{filtered.length} de {clientes.length}</span>
       </div>
 
       {/* Tabla */}
@@ -680,70 +770,74 @@ export default function Clientes() {
             <table className="w-full">
               <thead>
                 <tr style={{ background: SAGE }}>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70">Nombre</th>
-                  <th className="px-3 py-3 text-center text-[10px] font-bold uppercase tracking-widest text-white/70 hidden sm:table-cell">IVA</th>
+                  <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70">Cliente</th>
+                  <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden lg:table-cell">Razón social</th>
+                  <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden xl:table-cell">Domicilio</th>
                   <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden md:table-cell">Documento</th>
-                  <th className="px-3 py-3 text-center text-[10px] font-bold uppercase tracking-widest text-white/70 hidden lg:table-cell">Lista</th>
+                  <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden xl:table-cell">Email</th>
+                  <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden sm:table-cell">Zona</th>
+                  <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-white/70 hidden sm:table-cell">Vendedor</th>
                   <th className="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-widest text-white/70">Saldo CC</th>
                   <th className="px-3 py-3 w-20" />
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((c, i) => (
-                  <tr key={c.id}
-                    onClick={() => setDetalle({ cliente: c })}
-                    className={`border-b border-brand-border/40 cursor-pointer transition-colors hover:bg-cream/50 ${i % 2 !== 0 ? 'bg-cream/20' : ''}`}>
-                    <td className="px-4 py-3">
-                      <p className="text-sm font-semibold text-brand-body">{c.nombre_completo}</p>
-                      <p className="text-xs text-brand-muted">
-                        {c.numero_cliente && <span className="font-mono mr-1.5" style={{ color: SAGE }}>{c.numero_cliente}</span>}
-                        {c.tipo_cliente === 'cliente_mayorista' ? 'Mayorista' : 'Final'}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3 text-center hidden sm:table-cell">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ background: `${SAGE}20`, color: SAGE }}>
-                        {IVA_LABELS[c.condicion_iva] ?? c.condicion_iva}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 hidden md:table-cell">
-                      <span className="text-xs text-brand-muted">{c.documento_tipo}: </span>
-                      <span className="text-xs font-medium">{formatDoc(c.documento_tipo, c.documento_numero)}</span>
-                    </td>
-                    <td className="px-3 py-3 text-center hidden lg:table-cell">
-                      <span className="text-xs text-brand-muted">
-                        {c.categoria_precios.replace('lista_', 'L')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {c.saldo_pendiente > 0 ? (
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="text-sm font-bold" style={{ color: AMBER }}>{fmt$(c.saldo_pendiente)}</span>
-                          <button
-                            onClick={e => { e.stopPropagation(); setDetalle({ cliente: c, tab: 'cc' }) }}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white transition-opacity hover:opacity-80"
-                            style={{ background: AMBER }}>
-                            Registrar pago
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-green-600 font-semibold">✓ Sin deuda</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => setModal({ open: true, cliente: c })}
-                          className="p-1.5 rounded-lg text-brand-muted hover:text-sage hover:bg-sage/10 transition-colors">
-                          <Pencil size={13} />
-                        </button>
-                        <button onClick={() => handleDelete(c.id)}
-                          className="p-1.5 rounded-lg text-brand-muted hover:text-red-500 hover:bg-red-50 transition-colors">
-                          <Trash2 size={13} />
-                        </button>
-                        <ChevronRight size={14} className="text-brand-muted ml-1" />
-                      </div>
-                    </td>
-                  </tr>
+                {grupos.map(g => (
+                  <GrupoRows key={g.tipo} label={g.label} count={g.items.length}>
+                    {g.items.map((c, i) => (
+                      <tr key={c.id}
+                        onClick={() => setDetalle({ cliente: c })}
+                        className={`border-b border-brand-border/40 cursor-pointer transition-colors hover:bg-cream/50 ${i % 2 !== 0 ? 'bg-cream/20' : ''}`}>
+                        <td className="px-4 py-3">
+                          <p className="text-sm font-semibold text-brand-body">{c.nombre_completo}</p>
+                          <p className="text-xs text-brand-muted flex items-center gap-1.5">
+                            {c.numero_cliente && <span className="font-mono" style={{ color: SAGE }}>{c.numero_cliente}</span>}
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              style={{ background: `${SAGE}20`, color: SAGE }}>
+                              {IVA_LABELS[c.condicion_iva] ?? c.condicion_iva}
+                            </span>
+                          </p>
+                        </td>
+                        <td className="px-3 py-3 hidden lg:table-cell text-sm text-brand-body">{c.razon_social || '—'}</td>
+                        <td className="px-3 py-3 hidden xl:table-cell text-xs text-brand-muted">{c.direccion || '—'}</td>
+                        <td className="px-3 py-3 hidden md:table-cell">
+                          <span className="text-xs text-brand-muted">{c.documento_tipo}: </span>
+                          <span className="text-xs font-medium">{formatDoc(c.documento_tipo, c.documento_numero)}</span>
+                        </td>
+                        <td className="px-3 py-3 hidden xl:table-cell text-xs text-brand-muted truncate max-w-[180px]">{c.email || '—'}</td>
+                        <td className="px-3 py-3 hidden sm:table-cell text-xs text-brand-muted">{c.zona || <span className="text-brand-muted/50">sin asignar</span>}</td>
+                        <td className="px-3 py-3 hidden sm:table-cell text-xs text-brand-muted">{c.vendedor || <span className="text-brand-muted/50">sin asignar</span>}</td>
+                        <td className="px-4 py-3 text-right">
+                          {c.saldo_pendiente > 0 ? (
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-sm font-bold" style={{ color: AMBER }}>{fmt$(c.saldo_pendiente)}</span>
+                              <button
+                                onClick={e => { e.stopPropagation(); setDetalle({ cliente: c, tab: 'cc' }) }}
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white transition-opacity hover:opacity-80"
+                                style={{ background: AMBER }}>
+                                Registrar pago
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-green-600 font-semibold">✓ Sin deuda</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => setModal({ open: true, cliente: c })}
+                              className="p-1.5 rounded-lg text-brand-muted hover:text-sage hover:bg-sage/10 transition-colors">
+                              <Pencil size={13} />
+                            </button>
+                            <button onClick={() => handleDelete(c.id)}
+                              className="p-1.5 rounded-lg text-brand-muted hover:text-red-500 hover:bg-red-50 transition-colors">
+                              <Trash2 size={13} />
+                            </button>
+                            <ChevronRight size={14} className="text-brand-muted ml-1" />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </GrupoRows>
                 ))}
               </tbody>
             </table>

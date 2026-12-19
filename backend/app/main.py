@@ -221,6 +221,10 @@ def _run_migrations():
         db.execute(text(
             "ALTER TABLE movimientos_stock_jan ADD COLUMN IF NOT EXISTS insumo_id INTEGER;"
         ))
+        # ── clientes_jan: razón social, zona, vendedor ────────────────
+        db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS razon_social VARCHAR(200);"))
+        db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS zona VARCHAR(80);"))
+        db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS vendedor VARCHAR(120);"))
 
         db.commit()
     except Exception as e:

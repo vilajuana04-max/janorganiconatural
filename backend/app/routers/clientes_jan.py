@@ -45,7 +45,10 @@ def validar_telefono(tel: str) -> bool:
 
 class ClienteIn(BaseModel):
     nombre_completo:   str
+    razon_social:      Optional[str] = None
     direccion:         Optional[str] = None
+    zona:              Optional[str] = None
+    vendedor:          Optional[str] = None
     email:             Optional[str] = None
     condicion_iva:     str
     documento_numero:  str
@@ -88,7 +91,10 @@ def _serialize_cliente(c: ClienteJAN, saldo: float = 0.0) -> dict:
         "id":               c.id,
         "numero_cliente":   c.numero_cliente or "",
         "nombre_completo":  c.nombre_completo,
+        "razon_social":     c.razon_social or "",
         "direccion":        c.direccion,
+        "zona":             c.zona or "",
+        "vendedor":         c.vendedor or "",
         "email":            c.email,
         "condicion_iva":    c.condicion_iva,
         "documento_tipo":   c.documento_tipo,
@@ -136,9 +142,18 @@ def list_clientes(
     activo: bool = True,
     db: Session = Depends(get_db),
 ):
+    from sqlalchemy import or_
     query = db.query(ClienteJAN).filter(ClienteJAN.activo == activo)
     if q:
-        query = query.filter(ClienteJAN.nombre_completo.ilike(f"%{q}%"))
+        like = f"%{q}%"
+        query = query.filter(or_(
+            ClienteJAN.nombre_completo.ilike(like),
+            ClienteJAN.razon_social.ilike(like),
+            ClienteJAN.documento_numero.ilike(like),
+            ClienteJAN.email.ilike(like),
+            ClienteJAN.zona.ilike(like),
+            ClienteJAN.vendedor.ilike(like),
+        ))
     clientes = query.order_by(ClienteJAN.nombre_completo).all()
     return [_serialize_cliente(c, _saldo_cliente(c.id, db)) for c in clientes]
 
@@ -153,7 +168,10 @@ def create_cliente(body: ClienteIn, db: Session = Depends(get_db)):
 
     c = ClienteJAN(
         nombre_completo   = body.nombre_completo.strip(),
+        razon_social      = (body.razon_social or "").strip() or None,
         direccion         = body.direccion,
+        zona              = (body.zona or "").strip() or None,
+        vendedor          = (body.vendedor or "").strip() or None,
         email             = body.email,
         condicion_iva     = body.condicion_iva,
         documento_tipo    = doc_tipo,
@@ -192,7 +210,10 @@ def update_cliente(cliente_id: int, body: ClienteIn, db: Session = Depends(get_d
         raise HTTPException(status_code=422, detail="Teléfono debe tener formato 549XXXXXXXXXX (13 dígitos).")
 
     c.nombre_completo   = body.nombre_completo.strip()
+    c.razon_social      = (body.razon_social or "").strip() or None
     c.direccion         = body.direccion
+    c.zona              = (body.zona or "").strip() or None
+    c.vendedor          = (body.vendedor or "").strip() or None
     c.email             = body.email
     c.condicion_iva     = body.condicion_iva
     c.documento_tipo    = doc_tipo
