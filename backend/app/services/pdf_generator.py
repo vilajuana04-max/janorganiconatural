@@ -446,6 +446,72 @@ LISTA_PRECIOS_TEMPLATE = """
 </body></html>
 """
 
+COMPROBANTE_TEMPLATE = """
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+  {{ css }}
+  .doc-box { border: 1.5px solid #1E2B1A; border-radius: 6px; padding: 10px 14px; text-align: right; }
+  .doc-num { font-size: 15pt; font-weight: bold; color: #1E2B1A; }
+  .meta { margin: 14px 0; font-size: 9pt; }
+  .meta b { color: #1E2B1A; }
+  .num { text-align: right; }
+  .anulado { color: #c00; font-weight: bold; font-size: 13pt; border: 2px solid #c00; padding: 2px 10px; border-radius: 6px; }
+  .tot td { font-size: 10pt; }
+  .tot .g { font-weight: bold; font-size: 12pt; color: #C4875A; }
+</style></head><body>
+  <div class="header-logo">
+    <div>
+      <div class="company-name">JAN</div>
+      <p class="subtitle">Orgánico Natural · Comprobante interno (no fiscal)</p>
+    </div>
+    <div class="doc-box">
+      <div class="doc-num">{{ d.numero_str }}</div>
+      <p class="subtitle">{{ d.fecha }}</p>
+      {% if d.anulado %}<span class="anulado">ANULADO</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="meta">
+    <p><b>Cliente:</b> {{ d.cliente_nombre }}
+       &nbsp;&nbsp; <b>Vendedor:</b> {{ d.vendedor or '—' }}</p>
+    <p><b>Condición:</b> {{ d.condicion_pago }}
+       {% if d.metodo_pago %}&nbsp;&nbsp; <b>Pago:</b> {{ d.metodo_pago }}{% endif %}
+       &nbsp;&nbsp; <b>Estado:</b> {{ d.estado_pago }}</p>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th><th>Descripción</th>
+        <th class="num">Cant.</th><th class="num">Precio</th>
+        <th class="num">Desc.</th><th class="num">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in d.rows %}
+      <tr>
+        <td>{{ it.codigo }}</td>
+        <td>{{ it.descripcion }}</td>
+        <td class="num">{{ it.cantidad }}</td>
+        <td class="num">$ {{ it.precio }}</td>
+        <td class="num">{{ it.desc }}</td>
+        <td class="num">$ {{ it.subtotal }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table style="width: 45%; margin-left: 55%; margin-top: 14px;">
+    <tr class="tot"><td>Subtotal</td><td class="num">$ {{ d.subtotal }}</td></tr>
+    {% if d.descuento_pct %}<tr class="tot"><td>Descuento {{ d.descuento_pct }}%</td><td class="num">—</td></tr>{% endif %}
+    {% if d.recargo_pct %}<tr class="tot"><td>Recargo {{ d.recargo_pct }}%</td><td class="num">—</td></tr>{% endif %}
+    <tr class="tot"><td class="g">TOTAL</td><td class="num g">$ {{ d.total }}</td></tr>
+  </table>
+
+  {% if d.notas %}<p class="subtitle" style="margin-top:16px;">Obs.: {{ d.notas }}</p>{% endif %}
+  <p class="footer">Generado el {{ today }} · Documento no válido como factura</p>
+</body></html>
+"""
+
 _env = Environment(loader=DictLoader({
     "purchases":        PURCHASES_TEMPLATE,
     "payroll":          PAYROLL_TEMPLATE,
@@ -456,6 +522,7 @@ _env = Environment(loader=DictLoader({
     "luro_expenses":    LURO_EXPENSES_TEMPLATE,
     "sales":            SALES_TEMPLATE,
     "lista_precios":    LISTA_PRECIOS_TEMPLATE,
+    "comprobante":      COMPROBANTE_TEMPLATE,
 }))
 
 
@@ -463,6 +530,31 @@ def _render(template_name: str, **kwargs) -> bytes:
     tpl = _env.get_template(template_name)
     html = tpl.render(css=BASE_CSS, today=date.today().strftime("%d/%m/%Y"), **kwargs)
     return HTML(string=html).write_pdf()
+
+
+def generate_comprobante_pdf(d: dict) -> bytes:
+    def g(n):
+        return f"{int(round(float(n or 0))):,}".replace(",", ".")
+    def cant(n):
+        n = float(n or 0)
+        return str(int(n)) if n == int(n) else f"{n:g}"
+    rows = [{
+        "codigo":      it.get("codigo", "") or "",
+        "descripcion": it.get("descripcion", ""),
+        "cantidad":    cant(it.get("cantidad")),
+        "precio":      g(it.get("precio_unit")),
+        "desc":        (f"{float(it.get('descuento_pct') or 0):g}%" if it.get("descuento_pct") else "—"),
+        "subtotal":    g(it.get("subtotal")),
+    } for it in d.get("items", [])]
+    view = {
+        **d,
+        "rows":     rows,
+        "subtotal": g(d.get("subtotal")),
+        "total":    g(d.get("total")),
+        "descuento_pct": (f"{float(d.get('descuento_pct') or 0):g}" if d.get("descuento_pct") else ""),
+        "recargo_pct":   (f"{float(d.get('recargo_pct') or 0):g}" if d.get("recargo_pct") else ""),
+    }
+    return _render("comprobante", d=view)
 
 
 def generate_lista_precios_pdf(grupos: list, count: int) -> bytes:

@@ -23,6 +23,7 @@ const CLIENTES_ITEMS = [
   { to: '/cuenta-corriente',  label: 'Saldo CC'         },
 ]
 const COMERCIAL_ITEMS = [
+  { to: '/facturacion',   label: 'Facturación'   },
   { to: '/ventas',        label: 'Ventas'        },
   { to: '/compras',       label: 'Compras'       },
   { to: '/productos',     label: 'Productos'     },

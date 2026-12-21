@@ -14,6 +14,7 @@ from app.routers import (
     clientes_jan_router, cuenta_corriente_jan_router, productos_jan_router,
     presupuestos_jan_router,
     stock_jan_router,
+    facturacion_router,
 )
 
 Base.metadata.create_all(bind=engine)
@@ -225,6 +226,9 @@ def _run_migrations():
         db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS razon_social VARCHAR(200);"))
         db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS zona VARCHAR(80);"))
         db.execute(text("ALTER TABLE clientes_jan ADD COLUMN IF NOT EXISTS vendedor VARCHAR(120);"))
+        # ── cuenta_corriente_jan: soporte de comprobantes (facturación) ─
+        db.execute(text("ALTER TABLE cuenta_corriente_jan ADD COLUMN IF NOT EXISTS comprobante_id INTEGER;"))
+        db.execute(text("ALTER TABLE cuenta_corriente_jan ALTER COLUMN venta_id DROP NOT NULL;"))
 
         db.commit()
     except Exception as e:
@@ -567,6 +571,7 @@ app.include_router(cuenta_corriente_jan_router)
 app.include_router(productos_jan_router)
 app.include_router(presupuestos_jan_router)
 app.include_router(stock_jan_router)
+app.include_router(facturacion_router)
 
 
 @app.get("/")

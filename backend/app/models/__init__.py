@@ -18,6 +18,7 @@ from .cuenta_corriente_jan import CuentaCorrienteJAN
 from .productos_jan import ProductoJAN
 from .presupuestos_jan import PresupuestoJAN, PresupuestoItemJAN
 from .stock_jan import StockVarianteJAN, MovimientoStockJAN
+from .comprobantes_jan import ComprobanteJAN, ComprobanteItemJAN
 
 __all__ = [
     "User",

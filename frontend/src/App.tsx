@@ -17,6 +17,7 @@ import Comisiones        from './pages/Comisiones'
 import PuntoEquilibrio  from './pages/PuntoEquilibrio'
 import Costos           from './pages/Costos'
 import Usuarios         from './pages/Usuarios'
+import Facturacion      from './pages/Facturacion'
 import Productos        from './pages/Productos'
 import Stock            from './pages/Stock'
 import Clientes         from './pages/Clientes'
@@ -75,6 +76,16 @@ export default function App() {
         />
 
         {/* ── Admin only ── */}
+        <Route
+          path="/facturacion"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <Layout>
+                <Facturacion />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/usuarios"
           element={
